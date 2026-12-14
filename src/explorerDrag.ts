@@ -177,7 +177,7 @@ interface ResolvedDrop {
  * re-resolves against whatever is under the pointer *now*. Same question, two
  * answers, and the user only ever saw the stale one.
  */
-function resolveDropAt(host: MoveItemHost, target: EventTarget | Element | null, clientY: number): ResolvedDrop | null {
+function resolveDropAt(host: MoveItemHost, target: Node | null, clientY: number): ResolvedDrop | null {
 	if (!host.settings.dragToReorder) return null;
 
 	const dragManager = (host.app as AppWithDragManager).dragManager;
@@ -193,9 +193,13 @@ function resolveDropAt(host: MoveItemHost, target: EventTarget | Element | null,
 	if (!(draggedFile instanceof TFile) && !(draggedFile instanceof TFolder)) return null;
 	const dragged: TFile | TFolder = draggedFile;
 
-	if (!(target instanceof Element)) return null;
+	// `.instanceOf`, Obsidian's cross-window check, as `prefer-instanceof`
+	// asks. Measured 2026-12-14: a file explorer opened in a popout window
+	// still builds its rows from this window's constructors, so `instanceof`
+	// gave the same answer; this is right whichever window built the node.
+	if (target === null || !target.instanceOf(Element)) return null;
 	const rowEl = target.closest('.nav-file-title, .nav-folder-title');
-	if (!(rowEl instanceof HTMLElement)) return null;
+	if (rowEl === null || !rowEl.instanceOf(HTMLElement)) return null;
 
 	const path = rowEl.getAttribute('data-path');
 	if (path === null) return null;
@@ -273,7 +277,7 @@ function rowKindFor(anchor: TFile | TFolder, rowEl: HTMLElement): RowKind {
  * has coordinates and no event — gets this same policy instead of its own
  * copy of it.
  */
-function safeResolveDrop(host: MoveItemHost, target: EventTarget | Element | null, clientY: number): ResolvedDrop | null {
+function safeResolveDrop(host: MoveItemHost, target: Node | null, clientY: number): ResolvedDrop | null {
 	try {
 		return resolveDropAt(host, target, clientY);
 	} catch (err) {
@@ -407,8 +411,9 @@ class AutoScroller {
 	 * first event that lands on a row onward.
 	 */
 	update(evt: DragEvent): void {
-		if (this.scrollEl === null && evt.target instanceof Element) {
-			this.scrollEl = findScrollContainer(evt.target, this.boundaryEl);
+		const node = evt.targetNode;
+		if (this.scrollEl === null && node !== null && node.instanceOf(Element)) {
+			this.scrollEl = findScrollContainer(node, this.boundaryEl);
 		}
 		if (this.scrollEl === null) return;
 
@@ -540,7 +545,7 @@ function updateAutoScroll(host: MoveItemHost, scroller: AutoScroller, evt: DragE
 function handleDragOverLike(host: MoveItemHost, indicator: DropIndicator, scroller: AutoScroller, evt: DragEvent): void {
 	updateAutoScroll(host, scroller, evt);
 
-	const resolved = safeResolveDrop(host, evt.target, evt.clientY);
+	const resolved = safeResolveDrop(host, evt.targetNode, evt.clientY);
 	if (resolved === null) {
 		// Not merely "do nothing". The pointer has moved from a zone this file
 		// claimed into one it doesn't — the middle of a folder row, a row it
@@ -617,7 +622,7 @@ function handleDrop(host: MoveItemHost, indicator: DropIndicator, scroller: Auto
 	// the time between that event and this one (however short), and this is
 	// the event that actually writes something — it gets its own fresh
 	// answer, not a cached one.
-	const resolved = safeResolveDrop(host, evt.target, evt.clientY);
+	const resolved = safeResolveDrop(host, evt.targetNode, evt.clientY);
 	if (resolved === null) return;
 
 	evt.preventDefault();

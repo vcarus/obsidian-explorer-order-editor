@@ -888,7 +888,9 @@ export class OrderModal extends Modal {
 			rowEl.addEventListener('mousedown', (evt) => {
 				// A click on one of the action buttons must leave focus on that
 				// button, so it can be pressed repeatedly with Enter.
-				if (evt.target instanceof HTMLElement && evt.target.closest('.eoe-row-actions') !== null) return;
+				// `.instanceOf`, Obsidian's cross-window check (`prefer-instanceof`).
+				const node = evt.targetNode;
+				if (node !== null && node.instanceOf(HTMLElement) && node.closest('.eoe-row-actions') !== null) return;
 				rowEl.focus();
 			});
 		}
